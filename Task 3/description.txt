@@ -1,0 +1,63 @@
+# Task 3 — Schema Design Notes
+
+## Normalization approach
+
+Rather than a flat table, catalog entities are split into their own tables
+with foreign keys: `manufacturers → brands → products`, with `categories`,
+`countries`, `nutrients`, and the various OFF tag-list fields (packagings,
+origins, labels, traces, additives, etc.) each broken out into a reference
+table plus a `product_*` junction table. This avoids duplicating brand and
+manufacturer names across millions of product rows, and lets multi-value
+fields (a product can have several categories, countries, or labels) be
+represented properly instead of being squashed into one column, which is
+what Task 1's flat schema had to do.
+
+## Country handling
+
+`country` is intentionally **not** a column on `products` — it lives in a
+`product_countries` junction table (product_id, country_id). This directly
+reflects the Task 1 finding that country is a descriptive attribute, not a
+dedup key: a single product can legitimately be sold in multiple countries,
+and none of that should ever factor into whether two rows represent the
+same physical product.
+
+## Barcode uniqueness
+
+This is the trap the schema needs to handle explicitly. A raw `barcode`
+column with a `UNIQUE` constraint would be wrong, because GS1 Restricted
+Circulation Numbers (prefixes 02, 04, and 200–299) are valid-looking
+checksums that are **not** globally unique — two unrelated products from
+different manufacturers can legitimately share an RCN. Treating them as
+unique would silently merge unrelated products; not enforcing uniqueness
+at all would let genuine duplicates slip through.
+
+The schema carries forward Task 1's barcode classification onto
+`products` — `gtin14` (normalized code) and `barcode_status`
+(`valid_gtin` / `rcn` / `invalid` / `unrecoverable`) — and enforces
+uniqueness with a **partial unique index scoped to `valid_gtin` rows
+only**:
+
+```sql
+ALTER TABLE products ADD COLUMN gtin14 VARCHAR(14);
+ALTER TABLE products ADD COLUMN barcode_status VARCHAR(20)
+    CHECK (barcode_status IN ('valid_gtin','rcn','invalid','unrecoverable'));
+
+CREATE UNIQUE INDEX idx_products_valid_gtin_unique
+    ON products (gtin14)
+    WHERE barcode_status = 'valid_gtin';
+```
+
+RCN, invalid, and unrecoverable codes are deliberately excluded from the
+uniqueness constraint — they're indexed (`idx_products_barcode`) for
+lookup speed, but never used to infer that two rows are the same product.
+
+## Other decisions
+
+- **Nutrients as EAV** (`nutrients` catalog + `product_nutriments`) rather
+  than ~100 sparse columns on `products` — most nutrient fields are null
+  for any given product, so a wide fixed schema would waste space and
+  make adding new nutrient fields a migration instead of a data insert.
+- **Indexes** are placed on foreign keys and the columns actually filtered
+  or joined on at scale — `barcode`, `brand_id`, `main_category_id`,
+  `nutrition_grade_fr` — since this table is expected to hold several
+  million rows in production.

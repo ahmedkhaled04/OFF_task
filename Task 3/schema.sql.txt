@@ -1,0 +1,231 @@
+-- 1. Manufacturers Table
+CREATE TABLE manufacturers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_manufacturers_name ON manufacturers(name);
+
+-- 2. Brands Table
+CREATE TABLE brands (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manufacturer_id INTEGER REFERENCES manufacturers(id) ON DELETE SET NULL,
+    name VARCHAR(255) NOT NULL,
+    brand_tags VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_brands_name ON brands(name);
+CREATE INDEX idx_brands_manufacturer ON brands(manufacturer_id);
+
+-- 3. Categories Table
+CREATE TABLE categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tag VARCHAR(255) UNIQUE NOT NULL,
+    name_raw VARCHAR(255),
+    name_fr VARCHAR(255)
+);
+
+-- 4. Products Table (Canonical Identity)
+CREATE TABLE products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    barcode VARCHAR(32) NOT NULL,
+    url TEXT,
+    creator VARCHAR(255),
+    created_t BIGINT,
+    created_datetime TIMESTAMP,
+    last_modified_t BIGINT,
+    last_modified_datetime TIMESTAMP,
+    product_name VARCHAR(500),
+    generic_name TEXT,
+    quantity VARCHAR(100),
+    serving_size VARCHAR(100),
+    no_nutriments BOOLEAN,
+    ingredients_text TEXT,
+    additives_n INT,
+    ingredients_from_palm_oil_n INT,
+    ingredients_from_palm_oil TEXT,
+    ingredients_from_palm_oil_tags TEXT,
+    ingredients_that_may_be_from_palm_oil_n INT,
+    ingredients_that_may_be_from_palm_oil TEXT,
+    ingredients_that_may_be_from_palm_oil_tags TEXT,
+    nutrition_grade_fr VARCHAR(1) CHECK (nutrition_grade_fr IN ('a', 'b', 'c', 'd', 'e')),
+    nutrition_score_fr_100g INT,
+    nutrition_score_uk_100g INT,
+    carbon_footprint_100g NUMERIC(10, 2),
+    image_url TEXT,
+    image_small_url TEXT,
+    main_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    brand_id INTEGER REFERENCES brands(id) ON DELETE SET NULL,
+    first_packaging_code_geo VARCHAR(255)
+);
+CREATE INDEX idx_products_barcode ON products(barcode);
+CREATE INDEX idx_products_brand ON products(brand_id);
+CREATE INDEX idx_products_main_category ON products(main_category_id);
+CREATE INDEX idx_products_nutriscore ON products(nutrition_grade_fr);
+
+-- 5. Countries Table
+CREATE TABLE countries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL,
+    name_fr VARCHAR(255)
+);
+
+-- 6. Product - Countries (Junction Table for Barcode/Country Trap)
+CREATE TABLE product_countries (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    country_id INTEGER REFERENCES countries(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, country_id)
+);
+CREATE INDEX idx_prod_countries_country ON product_countries(country_id);
+
+-- 7. Product - Categories (Junction Table)
+CREATE TABLE product_categories (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, category_id)
+);
+CREATE INDEX idx_prod_cats_category ON product_categories(category_id);
+
+-- 8. Packagings Catalog
+CREATE TABLE packagings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 9. Product Packaging (Junction Table)
+CREATE TABLE product_packagings (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    packaging_id INTEGER REFERENCES packagings(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, packaging_id)
+);
+
+-- 10. Origins Catalog
+CREATE TABLE origins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 11. Product Origins (Junction Table)
+CREATE TABLE product_origins (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    origin_id INTEGER REFERENCES origins(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, origin_id)
+);
+
+-- 12. Manufacturing Places Catalog
+CREATE TABLE manufacturing_places (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 13. Product Manufacturing Places (Junction Table)
+CREATE TABLE product_manufacturing_places (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    manufacturing_place_id INTEGER REFERENCES manufacturing_places(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, manufacturing_place_id)
+);
+
+-- 14. Labels Catalog
+CREATE TABLE labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL,
+    name_fr VARCHAR(255)
+);
+
+-- 15. Product Labels (Junction Table)
+CREATE TABLE product_labels (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    label_id INTEGER REFERENCES labels(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, label_id)
+);
+
+-- 16. EMB Codes Catalog
+CREATE TABLE emb_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 17. Product EMB Codes (Junction Table)
+CREATE TABLE product_emb_codes (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    emb_code_id INTEGER REFERENCES emb_codes(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, emb_code_id)
+);
+
+-- 18. Cities Catalog
+CREATE TABLE cities (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 19. Product Cities (Junction Table)
+CREATE TABLE product_cities (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    city_id INTEGER REFERENCES cities(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, city_id)
+);
+
+-- 20. Stores Catalog
+CREATE TABLE stores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 21. Product Stores (Junction Table)
+CREATE TABLE product_stores (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    store_id INTEGER REFERENCES stores(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, store_id)
+);
+
+-- 22. Traces Catalog
+CREATE TABLE traces (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name VARCHAR(255),
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 23. Product Traces (Junction Table)
+CREATE TABLE product_traces (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    trace_id INTEGER REFERENCES traces(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, trace_id)
+);
+
+-- 24. Additives Catalog
+CREATE TABLE additives (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    raw_text TEXT,
+    tag VARCHAR(255) UNIQUE NOT NULL
+);
+
+-- 25. Product Additives (Junction Table)
+CREATE TABLE product_additives (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    additive_id INTEGER REFERENCES additives(id) ON DELETE CASCADE,
+    PRIMARY KEY (product_id, additive_id)
+);
+
+-- 26. Nutrients Reference Catalog
+CREATE TABLE nutrients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code VARCHAR(100) UNIQUE NOT NULL,
+    unit VARCHAR(20) NOT NULL
+);
+
+-- 27. Product Nutriments (Normalized EAV Nutrient Values)
+CREATE TABLE product_nutriments (
+    product_id INTEGER REFERENCES products(id) ON DELETE CASCADE,
+    nutrient_id INTEGER REFERENCES nutrients(id) ON DELETE CASCADE,
+    amount_100g NUMERIC(12, 6),
+    amount_serving NUMERIC(12, 6),
+    PRIMARY KEY (product_id, nutrient_id)
+);
+CREATE INDEX idx_prod_nutriments_nutrient ON product_nutriments(nutrient_id);
